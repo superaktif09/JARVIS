@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Jarvis</title>
+<style>
+  :root { --c:#27d9ff; --c2:#0a7a99; --bg:#02070c; --dim:#5fa8bb; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html,body { height:100%; background:radial-gradient(ellipse at center,#06202c 0%,var(--bg) 70%); color:var(--c); font-family:"Segoe UI",Roboto,system-ui,sans-serif; overflow:hidden; }
+  .wrap { height:100%; display:grid; grid-template-columns:1.1fr 1fr; gap:3vw; padding:4vh 4vw; }
+  .left { display:flex; flex-direction:column; align-items:center; justify-content:center; position:relative; }
+  .reactor { position:relative; width:min(46vh,36vw); aspect-ratio:1; display:flex; align-items:center; justify-content:center; }
+  .ring { position:absolute; border-radius:50%; border:2px solid var(--c2); inset:0; }
+  .r1 { border-style:dashed; animation:spin 30s linear infinite; }
+  .r2 { inset:8%; border:3px solid transparent; border-top-color:var(--c); border-bottom-color:var(--c); animation:spin 8s linear infinite reverse; filter:drop-shadow(0 0 8px var(--c)); }
+  .r3 { inset:16%; border-style:dotted; border-color:var(--c); animation:spin 20s linear infinite; }
+  .r4 { inset:24%; border:1px solid var(--c); box-shadow:0 0 30px #27d9ff55 inset, 0 0 30px #27d9ff33; }
+  body.speaking .r4 { animation:pulse .6s ease-in-out infinite alternate; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @keyframes pulse { from { box-shadow:0 0 20px #27d9ff55 inset,0 0 20px #27d9ff33; } to { box-shadow:0 0 60px #27d9ffaa inset,0 0 60px #27d9ff88; } }
+  .clock { position:relative; text-align:center; text-shadow:0 0 18px var(--c); }
+  .time { font-size:min(11vh,9vw); font-weight:200; letter-spacing:.05em; }
+  .sec { font-size:min(3.4vh,3vw); color:var(--dim); }
+  .date { margin-top:3vh; font-size:min(3vh,2.6vw); letter-spacing:.2em; text-transform:uppercase; color:var(--dim); }
+  .right { display:flex; flex-direction:column; gap:2.5vh; justify-content:center; }
+  .panel { border:1px solid var(--c2); background:#04141c99; padding:2.2vh 2vw; position:relative; }
+  .panel::before { content:""; position:absolute; left:-1px; top:-1px; width:18px; height:18px; border-left:3px solid var(--c); border-top:3px solid var(--c); }
+  .panel::after { content:""; position:absolute; right:-1px; bottom:-1px; width:18px; height:18px; border-right:3px solid var(--c); border-bottom:3px solid var(--c); }
+  .panel h2 { font-size:min(2vh,1.7vw); font-weight:400; letter-spacing:.3em; color:var(--dim); margin-bottom:1.2vh; }
+  #weather .big { font-size:min(7vh,6vw); font-weight:200; }
+  #weather .desc { font-size:min(3vh,2.4vw); }
+  #weather .sub { color:var(--dim); font-size:min(2.3vh,1.9vw); margin-top:.6vh; }
+  ul { list-style:none; max-height:30vh; overflow:auto; }
+  li { display:flex; align-items:center; gap:1vw; padding:.8vh 0; font-size:min(2.8vh,2.3vw); border-bottom:1px solid #0a3a4a; }
+  li.done span { text-decoration:line-through; color:#3d7283; }
+  li .x { margin-left:auto; color:#c0506a; cursor:pointer; padding:0 1vw; }
+  li .dot { width:1.4vh; height:1.4vh; border-radius:50%; background:var(--c); box-shadow:0 0 8px var(--c); flex:none; cursor:pointer; }
+  li.done .dot { background:transparent; border:1px solid var(--c2); box-shadow:none; }
+  form { display:flex; gap:1vw; margin-top:1.2vh; }
+  input { flex:1; background:#02101699; border:1px solid var(--c2); color:var(--c); padding:1.2vh 1vw; font-size:min(2.4vh,2vw); outline:none; }
+  button { background:transparent; border:1px solid var(--c); color:var(--c); padding:1.2vh 2vw; font-size:min(2.4vh,2vw); letter-spacing:.15em; cursor:pointer; }
+  button:active { background:#27d9ff33; }
+  #start { align-self:flex-start; }
+  #status { font-size:min(2vh,1.7vw); color:var(--dim); margin-top:1vh; min-height:2.4vh; }
+  @media (orientation:portrait) { .wrap { grid-template-columns:1fr; grid-template-rows:auto 1fr; } .reactor { width:min(40vh,70vw); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="left">
+    <div class="reactor">
+      <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div><div class="ring r4"></div>
+      <div class="clock"><div class="time" id="time">--:--</div><div class="sec" id="sec">--</div></div>
+    </div>
+    <div class="date" id="date"></div>
+  </div>
+  <div class="right">
+    <div class="panel" id="weather"><h2>HAVA DURUMU</h2><div class="big">--</div></div>
+    <div class="panel">
+      <h2>BUGÜNÜN GÖREVLERİ</h2>
+      <ul id="tasks"></ul>
+      <form id="addForm"><input id="newTask" placeholder="Yeni görev ekle..." autocomplete="off"><button>EKLE</button></form>
+    </div>
+    <div>
+      <button id="start">▶ SABAH BRİFİNGİNİ BAŞLAT</button>
+      <div id="status"></div>
+    </div>
+  </div>
+</div>
+<audio id="music" loop preload="auto"></audio>
+
+<script>
+/* ============ AYARLAR - burayı kendine göre değiştir ============ */
+const CONFIG = {
+  name: "",                    // İstersen adını yaz, ör: "Efe" -> "Günaydın Efe"
+  city: "İstanbul",
+  lat: 41.0082, lon: 28.9784,  // Şehrinin koordinatları
+  alarmTime: "07:00",          // Sayfa açıksa her gün bu saatte brifing otomatik başlar
+  musicUrl: "muzik.mp3",       // jarvis.html ile aynı klasöre koyduğun şarkı (ya da tam URL)
+  musicVolume: 0.5,            // normal müzik sesi
+  duckVolume: 0.15,            // konuşurken müziğin düşeceği ses
+  speechRate: 1.0
+};
+/* ================================================================ */
+
+const $ = id => document.getElementById(id);
+const days = ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"];
+const months = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const pad = n => String(n).padStart(2,"0");
+let weatherData = null;
+
+/* --- Saat --- */
+function tick(){
+  const d = new Date();
+  $("time").textContent = pad(d.getHours())+":"+pad(d.getMinutes());
+  $("sec").textContent = pad(d.getSeconds());
+  $("date").textContent = `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()} · ${days[d.getDay()]}`;
+  const today = d.toDateString();
+  if ($("time").textContent === CONFIG.alarmTime && localStorage.getItem("jarvis_last") !== today){
+    localStorage.setItem("jarvis_last", today);
+    briefing();
+  }
+}
+setInterval(tick,1000); tick();
+
+/* --- Hava durumu (Open-Meteo, anahtar gerekmez) --- */
+const WMO = {0:"açık",1:"çoğunlukla açık",2:"parçalı bulutlu",3:"kapalı",45:"sisli",48:"kırağılı sis",51:"hafif çiseleme",53:"çiseleme",55:"yoğun çiseleme",61:"hafif yağmurlu",63:"yağmurlu",65:"şiddetli yağmurlu",66:"dondurucu yağmur",67:"dondurucu yağmur",71:"hafif karlı",73:"karlı",75:"yoğun karlı",77:"kar taneli",80:"hafif sağanak",81:"sağanak yağışlı",82:"şiddetli sağanak",85:"kar sağanağı",86:"yoğun kar sağanağı",95:"gök gürültülü fırtınalı",96:"dolulu fırtına",99:"şiddetli dolulu fırtına"};
+async function loadWeather(){
+  try{
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${CONFIG.lat}&longitude=${CONFIG.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
+    const j = await (await fetch(u)).json();
+    weatherData = {
+      t: Math.round(j.current.temperature_2m), feel: Math.round(j.current.apparent_temperature),
+      desc: WMO[j.current.weather_code] || "değişken", wind: Math.round(j.current.wind_speed_10m),
+      max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]),
+      rain: j.daily.precipitation_probability_max[0]
+    };
+    $("weather").innerHTML = `<h2>HAVA DURUMU · ${CONFIG.city.toUpperCase()}</h2>
+      <div class="big">${weatherData.t}°C</div>
+      <div class="desc">${weatherData.desc}</div>
+      <div class="sub">Hissedilen ${weatherData.feel}° · En düşük ${weatherData.min}° / en yüksek ${weatherData.max}° · Yağış ihtimali %${weatherData.rain} · Rüzgâr ${weatherData.wind} km/s</div>`;
+  }catch(e){ $("weather").innerHTML = `<h2>HAVA DURUMU</h2><div class="desc">Veri alınamadı (internet?)</div>`; }
+}
+loadWeather(); setInterval(loadWeather, 30*60*1000);
+
+/* --- Görevler --- */
+let tasks = JSON.parse(localStorage.getItem("jarvis_tasks") || "[]");
+const save = () => localStorage.setItem("jarvis_tasks", JSON.stringify(tasks));
+function render(){
+  $("tasks").innerHTML = "";
+  if(!tasks.length){ $("tasks").innerHTML = `<li><span style="color:#3d7283">Görev yok. Aşağıdan ekleyebilirsin.</span></li>`; return; }
+  tasks.forEach((t,i)=>{
+    const li = document.createElement("li"); if(t.done) li.className="done";
+    li.innerHTML = `<div class="dot"></div><span>${t.text.replace(/</g,"&lt;")}</span><div class="x">✕</div>`;
+    li.querySelector(".dot").onclick = ()=>{ t.done=!t.done; save(); render(); };
+    li.querySelector(".x").onclick = ()=>{ tasks.splice(i,1); save(); render(); };
+    $("tasks").appendChild(li);
+  });
+}
+$("addForm").onsubmit = e => { e.preventDefault(); const v=$("newTask").value.trim(); if(!v) return; tasks.push({text:v,done:false}); $("newTask").value=""; save(); render(); };
+render();
+
+/* --- Ses & müzik --- */
+const music = $("music");
+music.src = CONFIG.musicUrl; music.volume = CONFIG.musicVolume;
+let voices = [];
+const loadVoices = () => voices = speechSynthesis.getVoices();
+loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+
+function speak(text){
+  return new Promise(res=>{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "tr-TR"; u.rate = CONFIG.speechRate; u.pitch = 0.9;
+    const v = voices.find(v=>v.lang && v.lang.toLowerCase().startsWith("tr"));
+    if(v) u.voice = v;
+    u.onstart = ()=>document.body.classList.add("speaking");
+    u.onend = u.onerror = ()=>{ document.body.classList.remove("speaking"); res(); };
+    speechSynthesis.speak(u);
+  });
+}
+const fade = (to, ms=800) => new Promise(res=>{
+  const from = music.volume, steps = 16; let i=0;
+  const id = setInterval(()=>{ i++; music.volume = Math.max(0,Math.min(1, from+(to-from)*i/steps)); if(i>=steps){clearInterval(id);res();} }, ms/steps);
+});
+
+function greeting(){
+  const h = new Date().getHours();
+  const g = h<5 ? "İyi geceler" : h<12 ? "Günaydın" : h<18 ? "İyi günler" : "İyi akşamlar";
+  return g + (CONFIG.name ? " " + CONFIG.name : "");
+}
+
+let running = false;
+async function briefing(){
+  if(running) return; running = true;
+  $("status").textContent = "Brifing başlıyor...";
+  const d = new Date();
+  try{ music.volume = 0.0; await music.play(); await fade(CONFIG.musicVolume, 1500); }catch(e){ /* müzik yoksa devam */ }
+  await new Promise(r=>setTimeout(r, 2500));
+  await fade(CONFIG.duckVolume, 700);
+
+  const parts = [];
+  parts.push(`${greeting()}. Sistemler çevrimiçi.`);
+  parts.push(`Saat ${d.getHours()} ${pad(d.getMinutes())}. Bugün ${d.getDate()} ${months[d.getMonth()]} ${days[d.getDay()]}.`);
+  if(weatherData){
+    parts.push(`${CONFIG.city} için hava şu an ${weatherData.t} derece, ${weatherData.desc}. Gün boyunca en düşük ${weatherData.min}, en yüksek ${weatherData.max} derece bekleniyor.`
+      + (weatherData.rain>=40 ? ` Yağış ihtimali yüzde ${weatherData.rain}, şemsiyeni almayı unutma.` : "")
+      + (weatherData.max<=8 ? " Hava soğuk, kalın giyin." : ""));
+  } else parts.push("Hava durumu verisine ulaşamadım.");
+  const todo = tasks.filter(t=>!t.done);
+  if(todo.length){
+    parts.push(`Bugün ${todo.length} görevin var.`);
+    todo.forEach((t,i)=>parts.push(`${i+1}. ${t.text}.`));
+  } else parts.push("Bugün için kayıtlı görevin yok.");
+  parts.push("Hazırsan başlayabiliriz. İyi çalışmalar.");
+
+  for(const p of parts){ $("status").textContent = p; await speak(p); }
+  await fade(CONFIG.musicVolume, 1500);
+  $("status").textContent = "Brifing tamamlandı.";
+  running = false;
+}
+
+$("start").onclick = briefing;
+/* Kiosk tarayıcıda otomatik: jarvis.html?auto=1 */
+if(new URLSearchParams(location.search).get("auto")==="1") setTimeout(briefing, 1500);
+
+/* Ekran uyumasın */
+if("wakeLock" in navigator){ const wl=()=>navigator.wakeLock.request("screen").catch(()=>{}); wl(); document.addEventListener("visibilitychange",()=>{ if(!document.hidden) wl(); }); }
+</script>
+</body>
+</html>
